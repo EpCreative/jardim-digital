@@ -154,13 +154,13 @@ export function createNavigation(camera, canvas, colliders, onMove) {
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, () => { drag = null; });
 
-  function flyTo(position, lookAt, nextMode = 'walk', onComplete) {
+  function flyTo(position, lookAt, nextMode = 'walk', onComplete, facingOffset = 0) {
     clear(); movementSpeed = 0; cameraDistance = 3.6;
     const requested = new THREE.Vector3(...position), goal = new THREE.Vector3(...lookAt);
     const destinationPlayer = new THREE.Vector3(requested.x, 0, requested.z);
     const pose = nextMode === 'rest' && Math.hypot(requested.x - 7.4, requested.z + 5.88) < .65 ? 'sit' : 'stand';
     const sightDirection = Math.atan2(goal.x - requested.x, goal.z - requested.z);
-    const destinationFacing = pose === 'sit' ? 0 : sightDirection;
+    const destinationFacing = pose === 'sit' ? 0 : sightDirection + facingOffset;
     const destinationYaw = sightDirection - Math.PI;
     const dummy = new THREE.PerspectiveCamera();
     if (nextMode === 'overview') {
@@ -193,7 +193,7 @@ export function createNavigation(camera, canvas, colliders, onMove) {
     get restPose() { return mode === 'rest' && !transition ? restingPose : 'stand'; },
     enter() {
       mode = 'walk'; restingPose = 'stand'; elevation = .35; firstPitch = 0;
-      flyTo([0, 1.7, 13], [0, 1.4, 0]);
+      flyTo([0, 1.7, 13], [0, 1.4, 0], 'walk', undefined, view === 'third' ? Math.PI * .75 : 0);
     },
     home() {
       mode = 'overview'; orbitAngle = .08; orbitPitch = .35; restingPose = 'stand';

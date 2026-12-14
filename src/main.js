@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { createRendering } from './rendering.js';
 import { createGarden } from './world.js?v=2';
-import { createNavigation } from './navigation.js?v=5';
+import { createNavigation } from './navigation.js?v=6';
+import { createCharacter } from './character.js';
 import { createAvatar } from './avatar.js?v=8';
 import { createAmbience } from './audio.js';
 
@@ -36,6 +37,10 @@ function changeMode(mode) {
 function enter() {
   entered = true; changeMode('walk'); navigation.enter();
   render.renderer.domElement.focus({preventScroll:true});
+  if (avatar.state !== 'ready') {
+    toast('Avatar temporário. Use as setas ou W A S D para caminhar.');
+    return;
+  }
   toast(innerWidth<=768?'Use as setas para caminhar. Deslize para girar a câmera.':'Seu personagem está no jardim. W A S D para caminhar; arraste para girar a câmera.');
 }
 function visit(place) {
@@ -114,11 +119,12 @@ function bindUI() {
     for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>navigation.setMovement(button.dataset.move,false));
   });
   window.addEventListener('pagehide',event=>{
-    if(!event.persisted)ambience.dispose();
+    if(!event.persisted) { avatar.dispose(); ambience.dispose(); }
     else { ambience.setEnabled(false).catch(()=>{});sound=false;$('sound-toggle').setAttribute('aria-pressed','false');$('sound-toggle').setAttribute('aria-label','Ativar som ambiente');$('sound-toggle').innerHTML=icon('mute'); }
   });
 }
 const projected = new THREE.Vector3(), avatarPosition = new THREE.Vector3();
+const characterFrame = { position: avatarPosition };
 function updateUI() {
   const {camera} = render;
   const player=navigation.playerPosition;
@@ -138,12 +144,20 @@ async function init() {
   try {
     render=createRendering($('scene'));garden=createGarden(render.scene);ambience=createAmbience();
     navigation=createNavigation(render.camera,render.renderer.domElement,garden.colliders,()=>{if(app.dataset.mode==='rest')changeMode('walk');});
-    avatar=createAvatar(render.scene);
-    avatar.root.visible=false;
-    try { await avatar.setFaceTexture('./assets/avatar-face.webp'); }
-    catch(error) { console.warn('A textura facial não carregou; usando o rosto modelado.',error); }
-    try { await avatar.setProfileTexture('./assets/avatar-profile.webp'); }
-    catch(error) { console.warn('A referência lateral não carregou; usando o perfil modelado.',error); }
+    const placeholder = createAvatar(render.scene);
+    placeholder.root.name = 'Avatar temporário';
+    placeholder.setFaceTexture('./assets/avatar-face.webp')
+      .catch(error => console.warn('Usando o rosto modelado do avatar temporário.', error));
+    placeholder.setProfileTexture('./assets/avatar-profile.webp')
+      .catch(error => console.warn('Usando o perfil modelado do avatar temporário.', error));
+    avatar = createCharacter(render.scene, {
+      placeholder,
+      onStateChange(state, error) {
+        app.dataset.characterState = state;
+        if (error) console.warn('Falha ao carregar o GLB. O avatar temporário permanece ativo.', error);
+      }
+    });
+    characterFrame.cameraPosition = render.camera.position;
     bindUI();
     await render.renderer.compileAsync(render.scene,render.camera);
     $('enter').disabled=false;$('enter').querySelector('span').textContent='Entrar no jardim';
@@ -157,7 +171,13 @@ async function init() {
       avatarPosition.copy(navigation.playerPosition);
       // The pergola deck sits 12 cm above the paths; the seated rig uses the bench's world height.
       if(!sitting && avatarPosition.x>4.75 && avatarPosition.x<10.05 && avatarPosition.z>-7.45 && avatarPosition.z<-2.95)avatarPosition.y=.12;
-      avatar.update({delta,time:elapsed,position:avatarPosition,facing:navigation.facing,speed:navigation.movementSpeed,sitting,visible:entered&&navigation.view==='third'});
+      characterFrame.delta = delta;
+      characterFrame.time = elapsed;
+      characterFrame.facing = navigation.facing;
+      characterFrame.speed = navigation.movementSpeed;
+      characterFrame.sitting = sitting;
+      characterFrame.visible = entered && navigation.view === 'third';
+      avatar.update(characterFrame);
       updateUI();
       render.renderer.render(render.scene,render.camera);
     }

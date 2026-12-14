@@ -3,7 +3,7 @@ import { createRendering } from './rendering.js';
 import { createGarden } from './world.js?v=2';
 import { createNavigation } from './navigation.js?v=6';
 import { createCharacter } from './character.js';
-import { createAvatar } from './avatar.js?v=8';
+import { createAvatar } from './avatar.js?v=9';
 import { createAmbience } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ function enter() {
   entered = true; changeMode('walk'); navigation.enter();
   render.renderer.domElement.focus({preventScroll:true});
   if (avatar.state !== 'ready') {
-    toast('Avatar temporário. Use as setas ou W A S D para caminhar.');
+    toast('Avatar feminino estilizado. Use as setas ou W A S D para caminhar.');
     return;
   }
   toast(innerWidth<=768?'Use as setas para caminhar. Deslize para girar a câmera.':'Seu personagem está no jardim. W A S D para caminhar; arraste para girar a câmera.');
@@ -145,11 +145,7 @@ async function init() {
     render=createRendering($('scene'));garden=createGarden(render.scene);ambience=createAmbience();
     navigation=createNavigation(render.camera,render.renderer.domElement,garden.colliders,()=>{if(app.dataset.mode==='rest')changeMode('walk');});
     const placeholder = createAvatar(render.scene);
-    placeholder.root.name = 'Avatar temporário';
-    placeholder.setFaceTexture('./assets/avatar-face.webp')
-      .catch(error => console.warn('Usando o rosto modelado do avatar temporário.', error));
-    placeholder.setProfileTexture('./assets/avatar-profile.webp')
-      .catch(error => console.warn('Usando o perfil modelado do avatar temporário.', error));
+    placeholder.root.name = 'Avatar feminino estilizado';
     avatar = createCharacter(render.scene, {
       placeholder,
       onStateChange(state, error) {

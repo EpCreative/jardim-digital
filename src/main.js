@@ -2,8 +2,9 @@ import * as THREE from '../vendor/three.module.js';
 import { createRendering } from './rendering.js';
 import { createGarden } from './world.js?v=2';
 import { createNavigation } from './navigation.js?v=6';
-import { createCharacter } from './character.js';
-import { createAvatar } from './avatar.js?v=9';
+import { createCharacter } from './character.js?v=2';
+import { createAvatar as createFemalePlaceholder } from './avatar.js?v=9';
+import { createAvatar as createPlayerAvatar } from './player-avatar.js';
 import { createAmbience } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -16,7 +17,22 @@ const descriptions = {
   pergola: {eyebrow:'03 / FIQUE UM POUCO',copy:'Sob a madeira e as folhas, a luz chega mais devagar. Este banco está aqui para isso: sentar, respirar e não fazer mais nada.',note:'Um lugar à sombra, sem nada na agenda.'},
   pond: {eyebrow:'04 / UM OUTRO RITMO',copy:'Entre pedras e folhas flutuantes, o lago guarda um pedaço do céu. Aproxime-se da margem e acompanhe a luz sobre a água.',note:'Nem toda pausa precisa ter um motivo.'}
 };
-let render, garden, navigation, ambience, avatar, nearest = null, activePlace = null;
+const womanConfig = {
+  id: 'woman',
+  modelUrl: './assets/characters/woman-v1.glb',
+  position: [.95, 0, 11.7],
+  rotation: [0, .15, 0],
+  height: 1.68,
+  scale: 1,
+  idleClip: 'Idle',
+  animationSpeed: 1,
+  interactionRadius: 1.2,
+  shadowQuality: 'standard',
+  shadowDistance: 9,
+  visible: true,
+  visibleDistance: Infinity
+};
+let render, garden, navigation, ambience, avatar, woman, nearest = null, activePlace = null;
 let entered = false, evening = false, sound = false, fountain = true, toastTimer;
 let elapsed = 0, previous = performance.now();
 
@@ -37,10 +53,6 @@ function changeMode(mode) {
 function enter() {
   entered = true; changeMode('walk'); navigation.enter();
   render.renderer.domElement.focus({preventScroll:true});
-  if (avatar.state !== 'ready') {
-    toast('Avatar feminino estilizado. Use as setas ou W A S D para caminhar.');
-    return;
-  }
   toast(innerWidth<=768?'Use as setas para caminhar. Deslize para girar a câmera.':'Seu personagem está no jardim. W A S D para caminhar; arraste para girar a câmera.');
 }
 function visit(place) {
@@ -119,12 +131,13 @@ function bindUI() {
     for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>navigation.setMovement(button.dataset.move,false));
   });
   window.addEventListener('pagehide',event=>{
-    if(!event.persisted) { avatar.dispose(); ambience.dispose(); }
+    if(!event.persisted) { avatar.dispose(); woman.dispose(); ambience.dispose(); }
     else { ambience.setEnabled(false).catch(()=>{});sound=false;$('sound-toggle').setAttribute('aria-pressed','false');$('sound-toggle').setAttribute('aria-label','Ativar som ambiente');$('sound-toggle').innerHTML=icon('mute'); }
   });
 }
 const projected = new THREE.Vector3(), avatarPosition = new THREE.Vector3();
-const characterFrame = { position: avatarPosition };
+const playerFrame = { position: avatarPosition };
+const womanFrame = {};
 function updateUI() {
   const {camera} = render;
   const player=navigation.playerPosition;
@@ -144,16 +157,21 @@ async function init() {
   try {
     render=createRendering($('scene'));garden=createGarden(render.scene);ambience=createAmbience();
     navigation=createNavigation(render.camera,render.renderer.domElement,garden.colliders,()=>{if(app.dataset.mode==='rest')changeMode('walk');});
-    const placeholder = createAvatar(render.scene);
-    placeholder.root.name = 'Avatar feminino estilizado';
-    avatar = createCharacter(render.scene, {
-      placeholder,
+    avatar = createPlayerAvatar(render.scene);
+    avatar.root.visible = false;
+    avatar.setFaceTexture('./assets/avatar-face.webp')
+      .catch(error => console.warn('Usando o rosto modelado do jogador.', error));
+    avatar.setProfileTexture('./assets/avatar-profile.webp')
+      .catch(error => console.warn('Usando o perfil modelado do jogador.', error));
+    woman = createCharacter(render.scene, {
+      ...womanConfig,
+      placeholder: createFemalePlaceholder(render.scene),
       onStateChange(state, error) {
-        app.dataset.characterState = state;
-        if (error) console.warn('Falha ao carregar o GLB. O avatar temporário permanece ativo.', error);
+        app.dataset.womanState = state;
+        if (error) console.warn('Falha ao carregar a personagem secundária. O avatar feminino temporário permanece visível.', error);
       }
     });
-    characterFrame.cameraPosition = render.camera.position;
+    womanFrame.cameraPosition = render.camera.position;
     bindUI();
     await render.renderer.compileAsync(render.scene,render.camera);
     $('enter').disabled=false;$('enter').querySelector('span').textContent='Entrar no jardim';
@@ -167,13 +185,16 @@ async function init() {
       avatarPosition.copy(navigation.playerPosition);
       // The pergola deck sits 12 cm above the paths; the seated rig uses the bench's world height.
       if(!sitting && avatarPosition.x>4.75 && avatarPosition.x<10.05 && avatarPosition.z>-7.45 && avatarPosition.z<-2.95)avatarPosition.y=.12;
-      characterFrame.delta = delta;
-      characterFrame.time = elapsed;
-      characterFrame.facing = navigation.facing;
-      characterFrame.speed = navigation.movementSpeed;
-      characterFrame.sitting = sitting;
-      characterFrame.visible = entered && navigation.view === 'third';
-      avatar.update(characterFrame);
+      playerFrame.delta = delta;
+      playerFrame.time = elapsed;
+      playerFrame.facing = navigation.facing;
+      playerFrame.speed = navigation.movementSpeed;
+      playerFrame.sitting = sitting;
+      playerFrame.visible = entered && navigation.view === 'third';
+      avatar.update(playerFrame);
+      womanFrame.delta = delta;
+      womanFrame.time = elapsed;
+      woman.update(womanFrame);
       updateUI();
       render.renderer.render(render.scene,render.camera);
     }

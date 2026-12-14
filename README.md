@@ -31,15 +31,16 @@ O arquivo `vercel.json` configura o projeto como site estático na raiz `./`: pr
 - **Sol/lua:** alternar a luz; **alto-falante:** ativar ou silenciar o áudio.
 - **Esc:** pausar e abrir a ajuda; **Jardim:** retornar à vista inicial.
 
-A fonte pode ser ligada/desligada, as flores podem ser regadas e o banco e o lago oferecem pontos para contemplação. Começa sem som. O cenário, o áudio e o avatar feminino estilizado são gerados em JavaScript. Todos os recursos estão incluídos localmente, e o aplicativo não precisa de rede depois de carregado.
+A fonte pode ser ligada/desligada, as flores podem ser regadas e o banco e o lago oferecem pontos para contemplação. Começa sem som. O cenário, o áudio e os avatares estilizados são gerados em JavaScript. Todos os recursos estão incluídos localmente, e o aplicativo não precisa de rede depois de carregado.
 
 ## Arquivos
 
 - `src/world.js`: cenário, vegetação, água, marcos e colisores.
 - `src/rendering.js`: câmera, iluminação e renderização.
 - `src/navigation.js`: movimento, colisões e transições de câmera.
-- `src/avatar.js`: personagem articulado, rosto, roupa e animações.
-- `src/character.js`: carrega o GLB final e usa o avatar estilizado enquanto o arquivo for temporário ou estiver indisponível.
+- `src/player-avatar.js`: avatar masculino jogável, rosto, roupa e animações.
+- `src/avatar.js`: avatar feminino estilizado provisório.
+- `src/character.js`: carrega a personagem feminina como figura independente e usa o avatar provisório se o modelo estiver indisponível.
 - `src/main.js`: interface, mapa e interações.
 - `src/audio.js`: vento, água e pássaros sintetizados com Web Audio.
 - `src/style.css`: interface adaptável em português.

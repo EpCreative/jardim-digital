@@ -31,14 +31,15 @@ function disposeAsset({ scenes }) {
 
 export function createCharacter(scene, {
   placeholder,
+  id,
   modelUrl = './assets/characters/woman-v1.glb',
   position = [0, 0, 0],
   rotation = [0, 0, 0], // Radians. Garden forward is +Z.
   height = 1.68,
   scale = 1,
   idleClip = 'Idle',
-  walkClip = 'Walk',
-  sitClip = 'Sit',
+  interactionRadius = 1.2,
+  visible = true,
   animationSpeed = 1,
   shadowQuality = 'standard',
   shadowDistance = 9,
@@ -46,15 +47,24 @@ export function createCharacter(scene, {
   onStateChange = () => {}
 }) {
   const root = new THREE.Group();
-  root.name = 'Personagem GLB';
+  root.name = id;
   root.visible = false;
   root.position.set(...position);
+  placeholder.root.name = id + '-placeholder';
   placeholder.root.visible = false;
+  placeholder.root.scale.setScalar(height * scale / 1.68);
+  const fallbackFrame = { position: root.position, facing: rotation[1], speed: 0, sitting: false };
+  const fallbackShadowMeshes = [];
+  placeholder.root.traverse(node => {
+    if (!node.isMesh) return;
+    if (node.castShadow) fallbackShadowMeshes.push(node);
+    node.receiveShadow &&= shadowQuality === 'standard';
+  });
   scene.add(root);
 
   let state = 'loading';
   let disposed = false;
-  let asset, model, mixer, idle, walk, sit, active;
+  let asset, model, mixer;
   let blinkClock = 0;
   const shadowMeshes = [];
   const blinkTargets = [];
@@ -105,19 +115,15 @@ export function createCharacter(scene, {
         }
       });
 
-      if (loaded.animations.length) {
+      const clip = THREE.AnimationClip.findByName(loaded.animations, idleClip);
+      if (clip) {
         mixer = new THREE.AnimationMixer(model);
         mixer.timeScale = animationSpeed;
-        const action = name => {
-          const clip = THREE.AnimationClip.findByName(loaded.animations, name);
-          return clip ? mixer.clipAction(clip) : undefined;
-        };
-        idle = action(idleClip);
-        walk = action(walkClip);
-        sit = action(sitClip);
+        mixer.clipAction(clip).play();
       }
       root.add(alignment);
       placeholder.dispose();
+      fallbackShadowMeshes.length = 0;
       setState('ready');
     } catch (error) {
       if (asset) disposeAsset(asset);
@@ -128,36 +134,23 @@ export function createCharacter(scene, {
   setState('loading');
   const ready = load();
 
-  function update(frame) {
+  function update({ delta, time, cameraPosition }) {
     if (disposed) return;
+    const distanceSquared = cameraPosition.distanceToSquared(root.position);
+    const inView = visible && distanceSquared <= visibleDistance ** 2;
+    const castShadow = shadowQuality !== 'off' && distanceSquared <= shadowDistance ** 2;
     if (state !== 'ready') {
-      placeholder.update(frame);
+      fallbackFrame.delta = delta;
+      fallbackFrame.time = time;
+      fallbackFrame.visible = inView;
+      placeholder.update(fallbackFrame);
+      for (const mesh of fallbackShadowMeshes) mesh.castShadow = castShadow;
       return;
     }
-    const { position: playerPosition, facing, speed, sitting, visible, delta, cameraPosition } = frame;
-    root.position.copy(playerPosition);
-    root.position.x += position[0];
-    root.position.y += position[1];
-    root.position.z += position[2];
-    if (sitting) {
-      root.position.y += .12;
-      // Without a seat pose, keep the neutral pose clear of the bench.
-      if (!sit) root.position.z += .48;
-    }
-    root.rotation.y = facing;
-    const distanceSquared = cameraPosition.distanceToSquared(root.position);
-    root.visible = visible && distanceSquared <= visibleDistance ** 2;
-    if (!root.visible) return;
 
-    const castShadow = shadowQuality !== 'off' && distanceSquared <= shadowDistance ** 2;
+    root.visible = inView;
+    if (!root.visible) return;
     for (const mesh of shadowMeshes) mesh.castShadow = castShadow;
-    const next = sitting ? (sit ?? idle) : Math.abs(speed) > .12 ? (walk ?? idle) : idle;
-    if (next !== active) {
-      if (next) next.reset().play();
-      if (active && next) next.crossFadeFrom(active, .2, false);
-      else active?.stop();
-      active = next;
-    }
     mixer?.update(delta);
     if (blinkTargets.length) {
       blinkClock = (blinkClock + delta * animationSpeed) % 4.8;
@@ -171,6 +164,9 @@ export function createCharacter(scene, {
     ready,
     get state() { return state; },
     update,
+    isNearby(point) {
+      return !disposed && visible && Math.hypot(point.x - root.position.x, point.z - root.position.z) <= interactionRadius;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -181,6 +177,7 @@ export function createCharacter(scene, {
       else placeholder.dispose();
       root.clear();
       shadowMeshes.length = 0;
+      fallbackShadowMeshes.length = 0;
       blinkTargets.length = 0;
       setState('disposed');
     }

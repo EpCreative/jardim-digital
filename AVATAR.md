@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-A referência feminina v1 é uma prancha visual. O checkout não contém o modelo 3D correspondente. O arquivo [woman-v1.glb](assets/characters/woman-v1.glb) é um GLB vazio com o marcador `asset.extras.jardimPlaceholder`. Esse marcador mantém visível o avatar feminino estilizado, identificado ao entrar. Durante o carregamento ou após uma falha, o mesmo avatar permite continuar o passeio. O elemento `#garden-app` expõe o estado em `data-character-state` (`loading`, `placeholder`, `ready`, `error` ou `disposed`).
+O avatar masculino é o jogador. A personagem feminina permanece parada perto da entrada e usa um avatar 3D estilizado provisório durante o carregamento e em caso de falha. A cena pode mostrar os dois em terceira pessoa. O arquivo [woman-v1.glb](assets/characters/woman-v1.glb) contém o marcador `asset.extras.jardimPlaceholder` e serve para acionar o substituto. O elemento `#garden-app` expõe o estado da personagem feminina em `data-woman-state` (`loading`, `placeholder`, `ready`, `error` ou `disposed`).
 
 ## Instalar o modelo final
 
@@ -11,11 +11,11 @@ Substitua `assets/characters/woman-v1.glb` pelo GLB final sem o marcador `jardim
 Modele rosto, proporções, cabelo castanho longo e ondulado, pele castanha clara e olhos castanhos seguindo a prancha v1. Use top preto de gola alta e mangas curtas, calça creme de pernas largas com listras angulares em vermelho, azul, verde suavizado e carvão, e sandálias escuras. Incorpore a tatuagem floral na posição visível do antebraço e as inscrições “Pai.” e “Mãe.” nas clavículas quando a resolução permitir. Faça a revisão visual em vista frontal, lateral e de costas antes de exportar.
 
 - Separe materiais de pele, olhos, cabelo, roupa e calçados quando útil. Grave tatuagens no mapa de cor da pele ou exporte uma camada própria devidamente alinhada. Use materiais PBR com base color, normal, roughness, metallic e oclusão conforme necessário. O GLTFLoader interpreta os espaços de cor do glTF. Para mechas com recorte, prefira `alphaMode: MASK` quando o visual comportar. Materiais com transparência por mistura ficam fora da passagem de sombras.
-- Inclua `Idle` com respiração e pequenos ajustes naturais. `Walk` deve ser cíclico e no lugar, pois a navegação desloca o avatar. `Sit` também deve ser no lugar e alinhado ao assento do jardim, cerca de 0,63 m acima do piso da plataforma. Sem clipes correspondentes, a pose permanece neutra e, sem `Sit`, fica à frente do banco. Valide o contato dos pés, o assento e a cadência com o modelo final.
+- Inclua `Idle` no lugar, com respiração e pequenos ajustes naturais. Na ausência desse clipe, a personagem mantém a pose neutra do arquivo. O avatar masculino tem seu próprio sistema de animação.
 - Quando nenhum clipe anima morph targets, o módulo aceita shapes dedicados como `Blink`, `EyeBlinkLeft` e `EyeBlinkRight`. Se o GLB já contém animação facial, o controlador preserva os canais do arquivo.
 - Exporte inicialmente sem Draco, KTX2 e Meshopt. Não há decodificadores para essas extensões no checkout. Comprima apenas após medir com o GLB final. Malhas, resolução de texturas, membros do esqueleto e complexidade do cabelo influenciam a memória e a taxa de quadros.
 
-Configure em [src/main.js](src/main.js) a chamada de `createCharacter`. O módulo aceita `modelUrl`, `position` (deslocamento em metros em relação ao jogador), `rotation` (correção Euler em radianos), `height`, `scale` (multiplicador uniforme), `idleClip`, `walkClip`, `sitClip`, `animationSpeed`, `shadowQuality` (`standard`, `cast-only`, `off`), `shadowDistance` (9 m por padrão) e `visibleDistance` (sem limite por padrão). O controle por distância limita sombras e permite ocultar o modelo distante. A cena usa Three.js r180, WebGL, saída sRGB, ACES e as luzes dinâmicas do jardim. Não há mapa HDR de ambiente na cena. Os módulos GLTFLoader e BufferGeometryUtils são da mesma versão do Three.js vendorizado e usam a licença MIT em `vendor/THREE-LICENSE.txt`.
+Edite `womanConfig` em [src/main.js](src/main.js). `modelUrl` também aceita um caminho para um glTF com seus arquivos auxiliares. `position` é uma posição absoluta no jardim, em metros. `rotation` é a correção Euler em radianos. `height` e `scale` ajustam a altura por escala uniforme. `idleClip` e `animationSpeed` controlam a animação. `visible` e `visibleDistance` controlam a exibição. `shadowQuality` aceita `standard`, `cast-only` ou `off`, e `shadowDistance` limita o alcance das sombras. `interactionRadius` configura a consulta de proximidade `isNearby`, disponível para futuras interações. A iluminação e o gerenciamento de cor usam a configuração existente do jardim (Three.js r180, WebGL, sRGB e ACES).
 
 ## Executar e verificar
 
@@ -29,11 +29,11 @@ curl -fsS http://127.0.0.1:4341/ | cmp - index.html
 curl -fsS http://127.0.0.1:4341/assets/characters/woman-v1.glb | cmp - assets/characters/woman-v1.glb
 node --check src/character.js
 node --check src/main.js
-node --check src/navigation.js
+node --check src/player-avatar.js
 git diff --check
 ```
 
-No navegador com WebGL 2, abra a raiz local e entre no jardim. Confira a composição inicial em três quartos, o estado `ready` do modelo final, primeira/terceira pessoa, movimento, mapa, banco e um tamanho de tela móvel. Revise a iluminação e as sombras nos dois horários. A semelhança, a fidelidade do figurino, os detalhes de pele e cabelo e o desempenho dependem do GLB final.
+No navegador com WebGL 2, abra a raiz local e entre no jardim. Confira os dois personagens juntos na entrada, o estado `ready` do modelo final, primeira/terceira pessoa, movimento, mapa, banco e um tamanho de tela móvel. Revise a iluminação e as sombras nos dois horários. A semelhança, a fidelidade do figurino, os detalhes de pele e cabelo e o desempenho dependem do GLB final.
 
 ## Avatar feminino estilizado
 
